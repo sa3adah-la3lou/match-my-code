@@ -50,8 +50,32 @@
         @endif
 
         <div class="mt-4 d-flex gap-2">
-            <a href="{{ route('projects.random') }}" class="btn btn-outline-secondary">🎲 مشروع آخر</a>
+            <a href="{{ route('projects.random') }}" class="btn btn-outline-secondary" data-loading="page">
+            🎲 مشروع آخر
+            </a>
             <a href="{{ route('tests.create') }}" class="btn btn-primary">🧪 إجراء الاختبار</a>
+
+           {{-- زر حفظ المشروع --}}
+            <form action="{{ route('projects.save') }}" method="POST" class="ms-auto" data-loading="overlay">
+                @csrf
+                <input type="hidden" name="title"         value="{{ $project['title'] }}">
+                <input type="hidden" name="description"   value="{{ $project['description'] }}">
+                <input type="hidden" name="duration_days" value="{{ $project['duration_days'] }}">
+                <input type="hidden" name="rationale"     value="{{ $project['rationale'] ?? '' }}">
+                {{-- يفضّل إرسالها كمصفوفة --}}
+                @foreach(($project['features'] ?? []) as $feat)
+                <input type="hidden" name="features[]" value="{{ $feat }}">
+                @endforeach
+                @if(!empty($project['req_id']))
+                <input type="hidden" name="req_id" value="{{ $project['req_id'] }}">
+                @endif
+
+                <button type="submit" class="btn btn-success d-inline-flex align-items-center" data-loading="btn">
+                    <span class="spinner-border spinner-border-sm me-2 d-none" data-spinner role="status" aria-hidden="true"></span>
+                    💾 حفظ المشروع
+                </button>
+            </form>
+
         </div>
 
         <div class="mt-3">

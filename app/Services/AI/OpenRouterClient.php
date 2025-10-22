@@ -2,184 +2,149 @@
 
 namespace App\Services\AI;
 
-use GuzzleHttp\Client;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
 
 class OpenRouterClient
 {
-    protected Client $http;
-    protected string $baseUrl;
-    protected ?string $apiKey;
+    protected string $apiKey;
+
+    protected string $base;
+
     protected string $model;
-    protected int $maxTokens;
+
     protected float $temperature;
+
+    protected int $maxTokens;
+
     protected float $topP;
-    protected ?string $referer;
-    protected ?string $title;
 
     public function __construct()
     {
-        $cfg = config('ai.openrouter');
-        $gen = config('ai.gen');
-
-        $this->baseUrl    = rtrim((string)($cfg['base_url'] ?? 'https://openrouter.ai/api/v1'), '/');
-        $this->apiKey     = $cfg['api_key'] ?? null;
-        $this->model      = (string)($cfg['model'] ?? 'openai/gpt-oss-120b:free');
-        $this->referer    = $cfg['referer'] ?? config('app.url', 'http://localhost');
-        $this->title      = $cfg['title']   ?? config('app.name', 'MatchMyCode');
-
-        $this->maxTokens  = (int)($gen['max_tokens']  ?? 800);
-        $this->temperature= (float)($gen['temperature'] ?? 0.8);
-        $this->topP       = (float)($gen['top_p'] ?? 0.9);
-
-        $this->http = new Client([
-            'base_uri'       => $this->baseUrl,
-            'timeout'        => 60,
-            'allow_redirects'=> true,
-        ]);
+        $this->apiKey = (string) config('ai.openrouter.api_key', env('OPENROUTER_API_KEY'));
+        $this->base = rtrim((string) config('ai.openrouter.base_url', env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')), '/');
+        $this->model = (string) config('ai.openrouter.model', env('OPENROUTER_MODEL', 'meta-llama/llama-3.1-8b-instruct:free'));
+        $this->temperature = (float) config('ai.gen.temperature', 0.4);
+        $this->maxTokens = (int) config('ai.gen.max_tokens', 800);
+        $this->topP = (float) config('ai.gen.top_p', 0.9);
     }
 
     public function isReady(): bool
     {
-        return !empty($this->apiKey);
-    }
-
-    protected function defaultHeaders(): array
-    {
-        return [
-            'Authorization' => 'Bearer '.$this->apiKey,
-            'Content-Type'  => 'application/json',
-            'Accept'        => 'application/json',
-            'HTTP-Referer'  => $this->referer ?? 'http://localhost',
-            'X-Title'       => $this->title   ?? 'MatchMyCode',
-        ];
+        return ! empty($this->apiKey);
     }
 
     /**
-     * نمط "نص واحد" (زي اللي شغّال عندك):
-     * يرسل system + user ضمن messages أو prompt موحّد (حسب الـ endpoint).
-     * يرجّع فقط النص.
+     * @return array{ok:bool,content:?string,error:?string,tokens:?int,latency_ms:?int}
      */
     public function complete(string $prompt, ?string $system = null): array
     {
-        if (!$this->isReady()) {
-            return ['ok'=>false, 'content'=>null, 'raw'=>null, 'error'=>'Missing OPENROUTER_API_KEY'];
+        if (! $this->isReady()) {
+            return ['ok' => false, 'content' => null, 'error' => 'missing_api_key', 'tokens' => null, 'latency_ms' => null];
         }
 
-        // 1) جرّب /chat/completions
-        $payload = [
-            'model'       => $this->model,
-            'messages'    => array_values(array_filter([
-                $system ? ['role'=>'system', 'content'=>$system] : null,
-                ['role'=>'user', 'content'=>$prompt],
-            ])),
-            'temperature' => $this->temperature,
-            'top_p'       => $this->topP,
-            'max_tokens'  => $this->maxTokens,
-            // بعض النماذج المجانية لا تلتزم response_format، نخليه معلّق حاليًا
-            // 'response_format' => ['type'=>'json_object'],
-        ];
+        $models = array_values(array_unique(array_filter([
+            $this->model,
+            ...(array) config('ai.openrouter.fallback_models', [
+                'google/gemma-2-9b-it:free',
+                'mistralai/mistral-7b-instruct:free',
+            ]),
+        ])));
 
-        $r = $this->postJson('/chat/completions', $payload);
-        if ($r['ok'] && is_string($r['content']) && $r['content'] !== '') {
-            return $r;
-        }
+        $lastErr = null;
+        $tStart = microtime(true);
 
-        // 2) جرّب /responses (مسار جديد لدى OpenRouter، أكثر تسامحًا أحيانًا)
-        // https://openrouter.ai/docs/api-reference#responses
-        $payload2 = [
-            'model'       => $this->model,
-            'input'       => [
-                ['role'=>'system', 'content'=>$system ?: 'You are a helpful assistant.'],
-                ['role'=>'user',   'content'=>$prompt],
-            ],
-            'temperature' => $this->temperature,
-            'top_p'       => $this->topP,
-            'max_output_tokens' => $this->maxTokens,
-        ];
-        $r2 = $this->postJson('/responses', $payload2, true);
-        return $r2;
-    }
-
-    /**
-     * استدعاء عام مع لوجينغ واضح (status + body النصّي).
-     * إذا ما قدر يلاقي content، يحاول قراءته من أماكن متعددة.
-     */
-    protected function postJson(string $path, array $json, bool $responsesEndpoint = false): array
-    {
-        try {
-            // 1) ابنِ URL كاملًا مع ضمان /api/v1 دائمًا
-            $base = rtrim($this->baseUrl, '/');
-            // لو الbase ما فيه /api/… ألحِق /api/v1
-            if (stripos($base, '/api/') === false) {
-                $base .= '/api/v1';
-            }
-            $path = ltrim($path, '/');
-            $url  = $base . '/' . $path;
-
-            $res = $this->http->post($url, [
-                'headers'     => $this->defaultHeaders(),
-                'json'        => $json,
-                'http_errors' => false,
-                'timeout'     => 60,
-            ]);
-
-            $status = $res->getStatusCode();
-            $body   = (string) $res->getBody();
-            $ctype  = $res->getHeaderLine('Content-Type');
-
-            // 2) لو مو JSON بالمحتوى → اعتبره فشل وسجّل الـ body النصّي (HTML…)
-            $looksJson = str_contains(strtolower($ctype), 'application/json')
-                    || str_starts_with(ltrim($body), '{')
-                    || str_starts_with(ltrim($body), '[');
-
-            if ($status < 200 || $status >= 300 || !$looksJson) {
-                \Log::warning('[OpenRouter] Non-JSON or bad HTTP', [
-                    'status'    => $status,
-                    'content_type' => $ctype,
-                    'body_text' => mb_substr($body, 0, 2000),
-                    'url'       => $url,
-                ]);
-                return ['ok'=>false, 'content'=>null, 'raw'=>$body, 'error'=>'non_json_response'];
+        foreach ($models as $idx => $model) {
+            if ($idx > 0) {
+                usleep(200_000 * $idx); // backoff: 0.2s, 0.4s, ...
             }
 
-            $parsed  = json_decode($body, true);
-            $content = null;
-
-            if (!$responsesEndpoint) {
-                // /chat/completions
-                $content = $parsed['choices'][0]['message']['content'] ?? $parsed['choices'][0]['text'] ?? null;
-            } else {
-                // /responses
-                $content = $parsed['output_text'] ?? ($parsed['response']['output_text'] ?? null);
-                if (!$content && !empty($parsed['outputs'][0]['content'][0]['text'])) {
-                    $content = $parsed['outputs'][0]['content'][0]['text'];
+            try {
+                $withOptions = ['http_errors' => false];
+                $verify = config('ai.openrouter.verify', true);
+                if ($verify === false || $verify === 'false') {
+                    $withOptions['verify'] = false;
+                } elseif (is_string($verify) && $verify !== '1') {
+                    $withOptions['verify'] = $verify; // مسار شهادة إن لزم
                 }
+
+                $resp = Http::withHeaders([
+                    'Authorization' => 'Bearer '.$this->apiKey,
+                    'Accept' => 'application/json',
+                    'Referer' => config('ai.openrouter.referer', config('app.url') ?: 'http://localhost'),
+                    'X-Title' => config('ai.openrouter.title', config('app.name', 'MatchMyCode')),
+                ])
+                    ->timeout(35)->connectTimeout(12)
+                    ->withOptions($withOptions)
+                    ->post($this->base.'/chat/completions', [
+                        'model' => $model,
+                        'messages' => array_values(array_filter([
+                            $system ? ['role' => 'system', 'content' => $system] : null,
+                            ['role' => 'user', 'content' => $prompt],
+                        ])),
+                        'temperature' => $this->temperature,
+                        'top_p' => $this->topP,
+                        'max_tokens' => $this->maxTokens,
+
+                        // ✅ محاولة فرض JSON حقيقي من المصدر
+                        'response_format' => ['type' => 'json_object'],
+                    ]);
+
+                $lat = (int) round((microtime(true) - $tStart) * 1000);
+
+                $ctypeOk = str_contains(strtolower($resp->header('content-type') ?? ''), 'application/json');
+                if (! $ctypeOk) {
+                    \Log::warning('OpenRouter non-JSON response', ['model' => $model, 'status' => $resp->status()]);
+                    $lastErr = 'non_json';
+
+                    continue;
+                }
+
+                if ($resp->failed()) {
+                    $status = $resp->status();
+                    $body = $resp->body();
+                    \Log::warning('OpenRouter HTTP failed', ['model' => $model, 'status' => $status, 'body' => $body]);
+
+                    // 429 أو مزوّد مشغول → جرّب موديل آخر
+                    if ($status === 429 || str_contains($body, 'rate-limited') || str_contains($body, 'temporarily')) {
+                        $lastErr = 'http_429';
+
+                        continue;
+                    }
+
+                    $lastErr = 'http_'.$status;
+
+                    continue;
+                }
+
+                $body = $resp->json();
+                $text = data_get($body, 'choices.0.message.content');
+                $tokens = data_get($body, 'usage.total_tokens')
+                    ?? ((int) data_get($body, 'usage.input_tokens', 0) + (int) data_get($body, 'usage.output_tokens', 0));
+
+                if (! is_string($text) || trim($text) === '') {
+                    \Log::info('OpenRouter empty content', ['model' => $model, 'body' => $body]);
+                    $lastErr = 'empty_content';
+
+                    continue;
+                }
+
+                return [
+                    'ok' => true,
+                    'content' => $text,
+                    'error' => null,
+                    'tokens' => is_numeric($tokens) ? (int) $tokens : null,
+                    'latency_ms' => $lat,
+                ];
+            } catch (\Throwable $e) {
+                $lastErr = 'exception:'.$e->getMessage();
+                \Log::error('OpenRouter exception', ['model' => $model, 'e' => $e->getMessage()]);
+
+                continue;
             }
-
-            if (!is_string($content) || $content === '') {
-                \Log::warning('[OpenRouter] Empty content', [
-                    'status' => $status, 'json' => $parsed, 'url' => $url
-                ]);
-                return ['ok'=>false, 'content'=>null, 'raw'=>$parsed, 'error'=>'empty_content'];
-            }
-
-            return ['ok'=>true, 'content'=>$content, 'raw'=>$parsed, 'error'=>null];
-
-        } catch (\Throwable $e) {
-            \Log::error('[OpenRouter] request_failed: '.$e->getMessage(), [
-                'exception' => get_class($e), 'path' => $path
-            ]);
-            return ['ok'=>false, 'content'=>null, 'raw'=>null, 'error'=>$e->getMessage()];
         }
-    }
 
+        $latTotal = (int) round((microtime(true) - $tStart) * 1000);
 
-    /**
-     * إذا حبيت ترجع لأسلوب system + user (القديم)
-     */
-    public function jsonChat(string $system, string $user): array
-    {
-        return $this->complete($user, $system);
+        return ['ok' => false, 'content' => null, 'error' => $lastErr ?: 'unknown', 'tokens' => null, 'latency_ms' => $latTotal];
     }
 }

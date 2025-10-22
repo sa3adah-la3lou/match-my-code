@@ -9,9 +9,9 @@ class Admin extends Model
 {
     use HasFactory;
 
-   protected $table = 'admins';
+    protected $table = 'admins';
 
-    protected $fillable = ['name','email','password_hash']; 
+    protected $fillable = ['name', 'email', 'password_hash'];
 
-    protected $hidden = ['password_hash']; 
+    protected $hidden = ['password_hash'];
 }

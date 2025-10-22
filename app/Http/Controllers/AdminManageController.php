@@ -16,7 +16,7 @@ class AdminManageController extends Controller
         $admins = Admin::query()
             ->when($q !== '', function ($qq) use ($q) {
                 $qq->where('name', 'like', "%{$q}%")
-                   ->orWhere('email', 'like', "%{$q}%");
+                    ->orWhere('email', 'like', "%{$q}%");
             })
             ->orderBy('id')
             ->paginate(10);
@@ -34,15 +34,15 @@ class AdminManageController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'                  => ['required','string','max:100'],
-            'email'                 => ['required','email','max:255', Rule::unique('admins','email')],
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('admins', 'email')],
             // يعتمد على حقول النموذج (نستخدم password_hash + confirmed)
-            'password_hash'         => ['required','string','min:8','confirmed'],
+            'password_hash' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         Admin::create([
-            'name'          => $data['name'],
-            'email'         => $data['email'],
+            'name' => $data['name'],
+            'email' => $data['email'],
             'password_hash' => Hash::make($data['password_hash']), // إن كان عمودك اسمه password: غيّري المفتاحين
         ]);
 

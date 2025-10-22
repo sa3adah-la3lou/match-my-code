@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\Student;
+use App\Models\PersonalityTest;
 use App\Models\Project;
 use App\Models\SavedProject;
-use App\Models\PersonalityTest;
+use App\Models\Student;
 use App\Models\SuggestionRequest;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class DemoDataSeeder extends Seeder

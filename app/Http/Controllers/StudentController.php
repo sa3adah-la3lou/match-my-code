@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Student;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class StudentController extends Controller
@@ -43,7 +43,7 @@ class StudentController extends Controller
     {
         $request->validate([
             'email' => 'required|email',
-            'password' => 'required'
+            'password' => 'required',
         ]);
 
         $student = Student::where('email', $request->email)->first();
@@ -52,8 +52,9 @@ class StudentController extends Controller
             // خزّن بياناته بالجلسة
             session([
                 'student_id' => $student->id,
-                'student_name' => $student->name
+                'student_name' => $student->name,
             ]);
+
             return redirect()->route('dashboard')->with('success', 'تم تسجيل الدخول بنجاح! 🎉');
         }
 
@@ -64,6 +65,7 @@ class StudentController extends Controller
     public function logout()
     {
         session()->forget(['student_id', 'student_name']);
+
         return redirect()->route('login.form')->with('success', 'تم تسجيل الخروج 👋');
     }
 }

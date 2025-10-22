@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Question;
-use App\Models\PersonalityTest;
 use App\Models\PersonalityScore;
-use Illuminate\Support\Facades\DB;
+use App\Models\PersonalityTest;
+use App\Models\Question;
 use App\Services\KNN\FeatureExtractor;
 use App\Services\KNN\KNNClassifier;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PersonalityTestController extends Controller
 {
@@ -16,6 +16,7 @@ class PersonalityTestController extends Controller
     public function create()
     {
         $questions = Question::with('options')->get();
+
         return view('tests.create', compact('questions'));
     }
 
@@ -34,14 +35,14 @@ class PersonalityTestController extends Controller
         ]);
 
         // 1) متجه الميزات من أوزان الخيارات
-        $vector = (new FeatureExtractor())->buildVector($request->answers);
+        $vector = (new FeatureExtractor)->buildVector($request->answers);
 
         // 2) تطبيق KNN لإنتاج توزيع نسب لكل شخصية
-        $knn = (new KNNClassifier())->loadFromDb();
+        $knn = (new KNNClassifier)->loadFromDb();
         $out = $knn->predictDistribution($vector); // ['distribution'=>['ANL'=>..,'IMP'=>..], 'neighbors'=>[]]
 
         $traits = (array) config('personality.traits', []);
-        $dist   = $out['distribution']; // بعد التعديل صارت تشمل كل الترايتس، لكن لنؤمّن:
+        $dist = $out['distribution']; // بعد التعديل صارت تشمل كل الترايتس، لكن لنؤمّن:
 
         // احذف القديم ثم خزّن سطر لكل trait مهما كانت نسبته
         DB::transaction(function () use ($studentId, $test, $traits, $dist) {
@@ -51,16 +52,16 @@ class PersonalityTestController extends Controller
             foreach ($traits as $t) {
                 PersonalityScore::create([
                     'student_id' => $studentId,
-                    'test_id'    => $test->id,
+                    'test_id' => $test->id,
                     'trait_code' => $t,
-                    'percentage' => round((float)($dist[$t] ?? 0.0), 2),
+                    'percentage' => round((float) ($dist[$t] ?? 0.0), 2),
                 ]);
             }
         });
 
         // 4) توجيه لصفحة النتائج البيانية
         return redirect()->route('tests.results.traits', [
-            'test_id'    => $test->id,
+            'test_id' => $test->id,
             'student_id' => $studentId,
         ])->with('success', '🎉 تم تحليل النتائج وتخزينها بنجاح!');
     }
@@ -69,7 +70,7 @@ class PersonalityTestController extends Controller
     public function showTraitResults(Request $request)
     {
         $request->validate([
-            'test_id'    => 'required|integer',
+            'test_id' => 'required|integer',
             'student_id' => 'required|integer',
         ]);
 
@@ -79,15 +80,15 @@ class PersonalityTestController extends Controller
             ->get();
 
         // ترتيب القيم حسب اللابلز المطلوبة في الرسوم:
-        $order = ['ANL','IMP','EXP','CRE','ORG','COL','ARC'];
+        $order = ['ANL', 'IMP', 'EXP', 'CRE', 'ORG', 'COL', 'ARC'];
         $byCode = $scores->keyBy('trait_code');
         $orderedScores = array_map(
-            fn($code) => (float) ($byCode[$code]->percentage ?? 0),
+            fn ($code) => (float) ($byCode[$code]->percentage ?? 0),
             $order
         );
 
         return view('tests.trait-results', [
-            'scores'        => $scores,
+            'scores' => $scores,
             'orderedScores' => $orderedScores,
         ]);
     }

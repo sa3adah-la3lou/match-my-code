@@ -2,17 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class OpenAIRequestLog extends Model
 {
-    use HasFactory;
+    protected $table = 'openai_request_logs';
+
+    public $timestamps = false; // عندك created_at فقط
 
     protected $fillable = ['req_id', 'status', 'tokens_used', 'latency_ms'];
-
-    public function request()
-    {
-        return $this->belongsTo(SuggestionRequest::class, 'req_id');
-    }
 }

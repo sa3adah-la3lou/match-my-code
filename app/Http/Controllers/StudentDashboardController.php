@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Student;
 use App\Models\Project;
+use App\Models\Student;
 use Illuminate\Support\Facades\Auth;
 
 class StudentDashboardController extends Controller
@@ -12,16 +12,16 @@ class StudentDashboardController extends Controller
     {
         // الطالب الحالي (من الـ session مو من الـ Auth facade)
         $studentId = session('student_id');
-        $student   = Student::find($studentId);
+        $student = Student::find($studentId);
 
-        if (!$student) {
+        if (! $student) {
             return redirect()->route('login.form')->withErrors(['auth' => 'الرجاء تسجيل الدخول أولاً']);
         }
 
         // إحصائيات
-        $testsCount    = $student->personalityTests()->count();
+        $testsCount = $student->personalityTests()->count();
         $projectsCount = $student->suggestionRequests()->with('projects')->get()->pluck('projects')->flatten()->count();
-        $savedCount    = $student->savedProjects()->count();
+        $savedCount = $student->savedProjects()->count();
 
         // آخر 3 مشاريع
         $latestProjects = Project::latest()->take(3)->get();

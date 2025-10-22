@@ -15,7 +15,7 @@ class Project extends Model
         'description',
         'duration',
         'features',
-        'rationale'
+        'rationale',
     ];
 
     protected $casts = [
@@ -38,6 +38,6 @@ class Project extends Model
     public function students()
     {
         return $this->belongsToMany(Student::class, 'saved_projects', 'project_id', 'student_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 }

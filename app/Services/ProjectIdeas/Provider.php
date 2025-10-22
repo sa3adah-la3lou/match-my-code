@@ -7,6 +7,15 @@ interface Provider
     /** اسم المزوّد (openrouter | mock ...) */
     public function name(): string;
 
-    /** يعيد النص الخام من النموذج */
-    public function complete(string $prompt): ?string;
+    /**
+     * تنفيذ إكمال نصي وإرجاع بيانات الاستجابة.
+     *
+     * @return array{
+     *   text: ?string,
+     *   status: 'OK'|'ERR',
+     *   tokens_used: ?int,
+     *   latency_ms: int
+     * }
+     */
+    public function complete(string $prompt): array;
 }
