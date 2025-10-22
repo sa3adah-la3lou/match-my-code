@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\PersonalityTest;
 use App\Models\Project;
 use App\Models\Student;
+use App\Services\Analytics\OpenAIRequestAnalytics; // ⬅️ جديد
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -27,39 +28,39 @@ class AdminController extends Controller
 
         if ($admin && Hash::check($request->password, $admin->password_hash)) {
             session(['admin_id' => $admin->id, 'admin_name' => $admin->name]);
-
             return redirect()->route('admin.dashboard')->with('success', 'تم تسجيل الدخول بنجاح ✅');
         }
 
-        session([
-            'admin_id' => $admin->id,
-            'admin_name' => $admin->name,
-        ]);
-
+        // ملاحظة: كان عندك كتابة Session حتى عند الفشل — حذفتها
         return back()->withErrors(['email' => 'البريد أو كلمة السر غير صحيحة ❌']);
     }
 
     public function logout()
     {
         session()->forget(['admin_id', 'admin_name']);
-
         return redirect()->route('admin.login.form')->with('success', 'تم تسجيل الخروج ✔');
     }
 
-    public function dashboard()
+    public function dashboard(OpenAIRequestAnalytics $analytics) // ⬅️ حقن الخدمة
     {
         $studentsCount = Student::count();
-        $testsCount = PersonalityTest::count();
+        $testsCount    = PersonalityTest::count();
         $projectsCount = Project::count();
 
-        return view('admin.dashboard', compact('studentsCount', 'testsCount', 'projectsCount'));
+        // الإحصائية من جدول اللوج: آخر 14 يوم
+        $genDaily = $analytics->dailyGenerationCounts(14, 'Asia/Dubai');
+
+        // (اختياري) توزيع آخر 24 ساعة
+        $genHourly = $analytics->hourlyLast24h('Asia/Dubai');
+
+        return view('admin.dashboard', compact(
+            'studentsCount', 'testsCount', 'projectsCount', 'genDaily', 'genHourly'
+        ));
     }
 
     public function student()
     {
-        // جلب الطلاب مع عدد الاختبارات وعدد المشاريع
         $students = Student::withCount(['personalityTests', 'suggestionRequests', 'savedProjects'])->get();
-
         return view('admin.students', compact('students'));
     }
 }
