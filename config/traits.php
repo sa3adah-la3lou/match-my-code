@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'codes' => ['ANL','IMP','EXP','CRE','ORG','COL','ARC'],
+    'codes' => ['ANL', 'IMP', 'EXP', 'CRE', 'ORG', 'COL', 'ARC'],
 ];

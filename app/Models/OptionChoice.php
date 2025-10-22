@@ -9,12 +9,12 @@ class OptionChoice extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['question_id', 'option_text', 'weights', 'order_index', 'is_selected','feature_vector'];
+    protected $fillable = ['question_id', 'option_text', 'weights', 'order_index', 'is_selected', 'feature_vector'];
 
     protected $casts = [
         'weights' => 'array',
         'is_selected' => 'boolean',
-        'feature_vector' => 'array'
+        'feature_vector' => 'array',
     ];
 
     public function question()

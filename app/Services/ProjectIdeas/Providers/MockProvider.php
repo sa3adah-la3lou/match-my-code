@@ -6,7 +6,10 @@ use App\Services\ProjectIdeas\Provider;
 
 class MockProvider implements Provider
 {
-    public function name(): string { return 'mock'; }
+    public function name(): string
+    {
+        return 'mock';
+    }
 
     public function complete(string $prompt): ?string
     {
@@ -22,7 +25,7 @@ class MockProvider implements Provider
                 'بحث وتصفيات',
                 'تقرير أسبوعي مختصر',
             ],
-            'tech_stack' => ['Laravel','MySQL','Bootstrap'],
+            'tech_stack' => ['Laravel', 'MySQL', 'Bootstrap'],
             'difficulty' => 2,
             'rationale' => 'يوزّع العمل بين التحليل والتنفيذ والتنظيم والتعاون بشكل متوازن.',
         ], JSON_UNESCAPED_UNICODE);

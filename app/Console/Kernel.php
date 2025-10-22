@@ -16,9 +16,10 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
     }
+
     protected $commands = [
-    \App\Console\Commands\BootstrapTrainingSamples::class,
-];
+        \App\Console\Commands\BootstrapTrainingSamples::class,
+    ];
 
     /**
      * Register the commands for the application.

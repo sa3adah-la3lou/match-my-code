@@ -16,7 +16,7 @@ class SuggestionRequest extends Model
     ];
 
     public $timestamps = false;
-    
+
     public function student()
     {
         return $this->belongsTo(Student::class);

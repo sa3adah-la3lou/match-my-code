@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Student;
-use App\Models\PersonalityTest;
 use App\Models\PersonalityScore;
-use App\Models\SuggestionRequest;
+use App\Models\PersonalityTest;
 use App\Models\SavedProject;
+use App\Models\Student;
+use App\Models\SuggestionRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +24,7 @@ class AdminStudentController extends Controller
             ->withCount(['personalityTests'])             // لعرض عدد الاختبارات
             ->when($q !== '', function ($qq) use ($q) {
                 $qq->where('name', 'like', "%{$q}%")
-                   ->orWhere('email', 'like', "%{$q}%");
+                    ->orWhere('email', 'like', "%{$q}%");
             })
             ->orderBy('id')
             ->paginate(12);
@@ -42,16 +42,16 @@ class AdminStudentController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'           => ['required','string','max:100'],
-            'email'          => ['required','email','max:255', Rule::unique('students','email')],
-            'password_hash'  => ['required','string','min:8','confirmed'], // يحتاج password_hash_confirmation
-            'available_time' => ['nullable','string','max:255'],
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('students', 'email')],
+            'password_hash' => ['required', 'string', 'min:8', 'confirmed'], // يحتاج password_hash_confirmation
+            'available_time' => ['nullable', 'string', 'max:255'],
         ]);
 
         Student::create([
-            'name'           => $data['name'],
-            'email'          => $data['email'],
-            'password_hash'  => Hash::make($data['password_hash']),
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password_hash' => Hash::make($data['password_hash']),
             'available_time' => $data['available_time'] ?? null,
         ]);
 

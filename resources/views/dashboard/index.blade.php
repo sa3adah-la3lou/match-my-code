@@ -4,6 +4,14 @@
 
 @section('content')
 
+
+@if (session('success'))
+  <div class="alert alert-success alert-dismissible fade show" role="alert" dir="rtl">
+    {{ session('success') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+@endif
+
     <!-- الترحيب -->
     <div class="card shadow p-4 bg-white mb-4 text-center">
         <h2 class="mb-0">👋 أهلاً 👋 أهلاً {{ $student->name }}</h2>
@@ -52,8 +60,8 @@
         </ol>
 
         <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('projects.random') }}" class="btn btn-outline-secondary">
-                🎲 توليد مشروع عشوائي
+            <a href="{{ route('projects.random') }}" class="btn btn-outline-secondary" data-loading="page">
+            🎲 مشروع آخر
             </a>
             <a href="{{ route('tests.create') }}" class="btn btn-primary">
                 🧪 إجراء الاختبار ثم توليد مشروع
@@ -114,11 +122,6 @@
             <ul id="projectFeatures"></ul>
           </div>
           <div class="modal-footer">
-            <form id="saveProjectForm" method="POST" action="{{ route('saved-projects.store') }}">
-              @csrf
-              <input type="hidden" name="project_id" id="modalProjectId">
-              <button type="submit" class="btn btn-success">💾 حفظ المشروع</button>
-            </form>
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
           </div>
         </div>

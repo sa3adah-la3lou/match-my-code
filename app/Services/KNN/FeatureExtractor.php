@@ -15,11 +15,15 @@ class FeatureExtractor
 
         foreach ($answers as $questionId => $optionId) {
             $opt = OptionChoice::find($optionId);
-            if (!$opt || !is_array($opt->weights)) continue;
+            if (! $opt || ! is_array($opt->weights)) {
+                continue;
+            }
 
             foreach ($opt->weights as $trait => $value) {
-                if (!is_numeric($value)) continue;
-                $vector[$trait] = ($vector[$trait] ?? 0) + (float)$value;
+                if (! is_numeric($value)) {
+                    continue;
+                }
+                $vector[$trait] = ($vector[$trait] ?? 0) + (float) $value;
             }
         }
 

@@ -9,23 +9,34 @@ class SavedProject extends Model
 {
     use HasFactory;
 
+    protected $table = 'saved_projects'; // اختياري، للوضوح
+
     protected $fillable = [
         'student_id',
         'project_id',
         'saved_at',
     ];
 
-    public $timestamps = false; // إذا عندك فقط saved_at (مش created_at/updated_at)
+    public $timestamps = false; // عندك saved_at فقط
 
-    // المشروع المحفوظ يتبع طالب
+    protected $casts = [
+        'saved_at' => 'datetime', // يسهل التعامل مع التاريخ
+    ];
+
+    // علاقات
     public function student()
     {
         return $this->belongsTo(Student::class, 'student_id');
     }
 
-    // المشروع المحفوظ يتبع مشروع
     public function project()
     {
         return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    // سكوب لطالب معيّن (مفيد للاستعلامات)
+    public function scopeForStudent($query, int $studentId)
+    {
+        return $query->where('student_id', $studentId);
     }
 }

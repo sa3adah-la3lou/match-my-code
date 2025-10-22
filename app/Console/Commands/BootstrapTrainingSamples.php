@@ -2,22 +2,22 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Training\TrainingDataGenerator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use App\Services\Training\TrainingDataGenerator;
-use Carbon\Carbon;
 
 class BootstrapTrainingSamples extends Command
 {
-   protected $signature = 'training:bootstrap
+    protected $signature = 'training:bootstrap
     {--students=0 : إجمالي العينات (إذا per-label=0)}
     {--per-label=200 : عدد العينات لكل شخصية (أفضل لضمان التوازن)}
     {--drop-existing : احذف الموجود أولاً}';
+
     protected $description = 'Generate synthetic training samples from DB questions/options into training_samples table';
 
     public function handle(TrainingDataGenerator $gen): int
     {
-        $drop     = (bool) $this->option('drop-existing');
+        $drop = (bool) $this->option('drop-existing');
         $perLabel = (int) $this->option('per-label');
         $students = (int) $this->option('students');
 
@@ -25,6 +25,7 @@ class BootstrapTrainingSamples extends Command
         $qmap = $gen->buildQuestionMap();
         if (empty($qmap)) {
             $this->error('لا يوجد أسئلة مع خيارات/أوزان.');
+
             return self::FAILURE;
         }
 
@@ -53,22 +54,25 @@ class BootstrapTrainingSamples extends Command
                 $rows = [];
                 foreach ($chunk as $s) {
                     $rows[] = [
-                        'label'          => $s['label'],
+                        'label' => $s['label'],
                         'feature_vector' => json_encode($s['feature_vector'], JSON_UNESCAPED_UNICODE),
-                        'created_at'     => $now,
-                        'updated_at'     => $now,
+                        'created_at' => $now,
+                        'updated_at' => $now,
                     ];
                 }
                 DB::table('training_samples')->insert($rows);
             }
             DB::commit();
             $this->info('✅ تم إدراج '.count($samples).' عيّنة.');
+
             return self::SUCCESS;
         } catch (\Throwable $e) {
-            if (DB::transactionLevel() > 0) DB::rollBack();
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             $this->error('❌ فشل الإدخال: '.$e->getMessage());
+
             return self::FAILURE;
         }
     }
-
 }
