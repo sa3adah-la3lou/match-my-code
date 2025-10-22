@@ -20,7 +20,7 @@
 
     <!-- إحصائيات -->
     <div class="row text-center mb-4">
-        <div class="col-md-4 mb-3">
+        <div class="col-md-6 mb-3">
             <div class="card bg-primary text-white shadow-sm">
                 <div class="card-body">
                     <i class="bi bi-check-circle fs-2"></i>
@@ -29,16 +29,8 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-3">
-            <div class="card bg-success text-white shadow-sm">
-                <div class="card-body">
-                    <i class="bi bi-lightbulb fs-2"></i>
-                    <h4 class="mt-2">{{ $projectsCount ?? 0 }}</h4>
-                    <p class="mb-0">المشاريع المقترحة</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
+
+        <div class="col-md-6 mb-3">
             <div class="card bg-warning text-white shadow-sm">
                 <div class="card-body">
                     <i class="bi bi-star fs-2"></i>
@@ -48,6 +40,7 @@
             </div>
         </div>
     </div>
+
 
     <!-- كيف يعمل النظام + أزرار سريعة -->
     <div class="card shadow p-4 bg-white mb-4" dir="rtl">
@@ -61,7 +54,7 @@
 
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('projects.random') }}" class="btn btn-outline-secondary" data-loading="page">
-            🎲 مشروع آخر
+            🎲 توليد مشروع عشوائي
             </a>
             <a href="{{ route('tests.create') }}" class="btn btn-primary">
                 🧪 إجراء الاختبار ثم توليد مشروع
