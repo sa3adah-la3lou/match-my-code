@@ -4,30 +4,34 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\Student;
-use Illuminate\Support\Facades\Auth;
 
 class StudentDashboardController extends Controller
 {
     public function index()
     {
-        // الطالب الحالي (من الـ session مو من الـ Auth facade)
         $studentId = session('student_id');
-        $student = Student::find($studentId);
+
+        $student = Student::with([
+            'scores' => fn($q) => $q->orderByDesc('created_at'),
+            'savedProjects',
+            'personalityTests',
+            'suggestionRequests.projects',
+        ])->find($studentId);
 
         if (! $student) {
             return redirect()->route('login.form')->withErrors(['auth' => 'الرجاء تسجيل الدخول أولاً']);
         }
 
-        // إحصائيات
-        $testsCount = $student->personalityTests()->count();
-        $projectsCount = $student->suggestionRequests()->with('projects')->get()->pluck('projects')->flatten()->count();
-        $savedCount = $student->savedProjects()->count();
+        // الإحصائيات
+        $testsCount    = $student->personalityTests->count();
+        $projectsCount = $student->suggestionRequests->pluck('projects')->flatten()->count();
+        $savedCount    = $student->savedProjects->count();
 
-        // آخر 3 مشاريع
+        // آخر مشاريع (اختياري للعرض السريع)
         $latestProjects = Project::latest()->take(3)->get();
 
-        // جمع نتائج الشخصية
-        $scoresRaw = $student->scores()->pluck('percentage', 'trait_code')->toArray();
+        // بيانات الرسوم
+        $scoresRaw = $student->scores->pluck('percentage', 'trait_code')->toArray();
         $orderedScores = [
             $scoresRaw['ANL'] ?? 0,
             $scoresRaw['IMP'] ?? 0,
@@ -38,13 +42,26 @@ class StudentDashboardController extends Controller
             $scoresRaw['ARC'] ?? 0,
         ];
 
+        // تجميع نتائج الاختبارات حسب test_id وترتيبها من الأحدث
+        $groupedScores = $student->scores
+            ->groupBy('test_id')
+            ->sortByDesc(fn($group) => $group->max('created_at'));
+
+        // المشاريع المحفوظة مرتبة حسب saved_at
+        $savedProjects = $student->savedProjects()
+            ->with('project')
+            ->orderByDesc('id')
+            ->get();
+
         return view('dashboard.index', compact(
             'student',
             'testsCount',
             'projectsCount',
             'savedCount',
             'latestProjects',
-            'orderedScores'
+            'orderedScores',
+            'groupedScores',
+            'savedProjects'
         ));
     }
 }
